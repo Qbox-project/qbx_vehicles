@@ -366,3 +366,12 @@ local function saveVehicle(vehicle, options)
 end
 
 exports('SaveVehicle', saveVehicle)
+
+-- Plates used to be stored with the spaces the game puts in front of short ones
+MySQL.ready(function()
+    local vehicles = MySQL.query.await([[SELECT id FROM player_vehicles WHERE plate LIKE ' %']])
+    for i = 1, #vehicles do
+        -- One statement for all of them can deadlock with the vehicle update of qbx_garages at start
+        MySQL.update.await('UPDATE IGNORE player_vehicles SET plate = TRIM(plate) WHERE id = ?', {vehicles[i].id})
+    end
+end)
