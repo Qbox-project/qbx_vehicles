@@ -403,6 +403,26 @@ MySQL.ready(function()
     coordsColumnExists:resolve(not checked or exists)
 end)
 
+---@return string?
+local function getLicenseKey()
+    return MySQL.scalar.await([[
+        SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'player_vehicles' AND COLUMN_NAME = 'license' AND REFERENCED_TABLE_NAME = 'players'
+    ]])
+end
+
+-- Only tables created before 1.4.2 have this key. With it, deleting one character deletes the vehicles of all characters of the player
+MySQL.ready(function()
+    local key = getLicenseKey()
+    if not key then return end
+
+    local query = ('ALTER TABLE `player_vehicles` DROP FOREIGN KEY `%s`'):format(key)
+    local _, err = pcall(MySQL.query.await, query)
+    if not getLicenseKey() then return end
+
+    lib.print.error(('Could not remove a key from player_vehicles. Because of it, deleting a character also deletes the vehicles of the other characters of the player. Run this SQL on your database:\n%s;\n%s'):format(query, err))
+end)
+
 -- Plates used to be stored with the spaces the game puts in front of short ones
 MySQL.ready(function()
     local vehicles = MySQL.query.await([[SELECT id FROM player_vehicles WHERE plate LIKE ' %']])
