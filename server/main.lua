@@ -264,6 +264,7 @@ end
 exports('GetVehicleIdByPlate', getVehicleIdByPlate)
 
 ---@class SaveVehicleOptions
+---@field vehicleId? integer updates this vehicle instead of looking up the ID of the entity
 ---@field garage? string
 ---@field state? State
 ---@field depotPrice? integer
@@ -334,7 +335,7 @@ end
 ---@param options SaveVehicleOptions
 ---@return boolean success, ErrorResult? errorResult
 local function saveVehicle(vehicle, options)
-    local vehicleId = Entity(vehicle).state.vehicleid or getVehicleIdByPlate(GetVehicleNumberPlateText(vehicle))
+    local vehicleId = options.vehicleId or Entity(vehicle).state.vehicleid or getVehicleIdByPlate(GetVehicleNumberPlateText(vehicle))
     if not vehicleId then
         return false, {
             code = 'not_owned',
