@@ -283,6 +283,13 @@ local function toFiniteNumber(value)
     if number and math.abs(number) < math.huge then return number end
 end
 
+---@param plate string | number
+---@param vehicleId integer
+---@return boolean
+local function isPlateOfOtherVehicle(plate, vehicleId)
+    return MySQL.scalar.await('SELECT 1 FROM player_vehicles WHERE plate = ? AND id <> ? LIMIT 1', {tostring(plate), vehicleId}) ~= nil
+end
+
 ---@param vehicleId integer
 ---@param options SaveVehicleOptions
 ---@return string? query, table? placeholders nil if there is nothing to save
@@ -317,7 +324,7 @@ local function buildSaveVehicleQuery(vehicleId, options)
         placeholders[#placeholders+1] = json.encode(options.props)
 
         local plate = options.props.plate
-        if type(plate) == 'string' or type(plate) == 'number' then
+        if (type(plate) == 'string' or type(plate) == 'number') and not isPlateOfOtherVehicle(plate, vehicleId) then
             crumbs[#crumbs+1] = 'plate = ?'
             placeholders[#placeholders+1] = plate
         end
