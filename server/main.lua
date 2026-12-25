@@ -206,6 +206,37 @@ end
 
 exports('SetPlayerVehicleOwner', setPlayerVehicleOwner)
 
+---Changes the owner only if the vehicle still belongs to `oldCitizenid`, and is still in `state` if given, once the hooks have run.
+---@param vehicleId integer
+---@param oldCitizenid string
+---@param newCitizenid string
+---@param state? State
+---@return boolean success, ErrorResult? errorResult
+local function transferPlayerVehicle(vehicleId, oldCitizenid, newCitizenid, state)
+    assert(vehicleId ~= nil, "required field vehicleId was nil")
+    if not triggerEventHooks('changeVehicleOwner', { vehicleId = vehicleId, newCitizenId = newCitizenid }) then
+        return false, {
+            code = 'hook_cancelled',
+            message = 'a changeVehicleOwner event hook cancelled this operation'
+        }
+    end
+    local affectedRows = MySQL.update.await('UPDATE player_vehicles SET citizenid = @newCitizenid, license = (SELECT license FROM players WHERE citizenid = @newCitizenid) WHERE id = @id AND citizenid = @oldCitizenid AND (@state IS NULL OR state = @state)', {
+        id = vehicleId,
+        oldCitizenid = oldCitizenid,
+        newCitizenid = newCitizenid,
+        state = state
+    })
+    if affectedRows ~= 1 then
+        return false, {
+            code = 'vehicle_changed',
+            message = 'the vehicle no longer belongs to the old owner or has another state'
+        }
+    end
+    return true
+end
+
+exports('TransferPlayerVehicle', transferPlayerVehicle)
+
 ---@param idType 'citizenid'|'license'|'plate'|'vehicleId'
 ---@param idValue string | number
 ---@return boolean success, ErrorResult? errorResult
