@@ -271,6 +271,13 @@ exports('GetVehicleIdByPlate', getVehicleIdByPlate)
 ---@field props? table ox_lib properties table
 ---@field coords? table vector4
 
+---@param value any
+---@return number?
+local function toFiniteNumber(value)
+    local number = tonumber(value)
+    if number and math.abs(number) < math.huge then return number end
+end
+
 ---@param vehicleId integer
 ---@param options SaveVehicleOptions
 ---@return string query, table placeholders
@@ -300,24 +307,28 @@ local function buildSaveVehicleQuery(vehicleId, options)
         crumbs[#crumbs+1] = 'mods = ?'
         placeholders[#placeholders+1] = json.encode(options.props)
 
-        if options.props.plate then
+        local plate = options.props.plate
+        if type(plate) == 'string' or type(plate) == 'number' then
             crumbs[#crumbs+1] = 'plate = ?'
-            placeholders[#placeholders+1] = options.props.plate
+            placeholders[#placeholders+1] = plate
         end
 
-        if options.props.fuelLevel then
+        local fuel = toFiniteNumber(options.props.fuelLevel)
+        if fuel then
             crumbs[#crumbs+1] = 'fuel = ?'
-            placeholders[#placeholders+1] = options.props.fuelLevel
+            placeholders[#placeholders+1] = fuel
         end
 
-        if options.props.engineHealth then
+        local engine = toFiniteNumber(options.props.engineHealth)
+        if engine then
             crumbs[#crumbs+1] = 'engine = ?'
-            placeholders[#placeholders+1] = options.props.engineHealth
+            placeholders[#placeholders+1] = engine
         end
 
-        if options.props.bodyHealth then
+        local body = toFiniteNumber(options.props.bodyHealth)
+        if body then
             crumbs[#crumbs+1] = 'body = ?'
-            placeholders[#placeholders+1] = options.props.bodyHealth
+            placeholders[#placeholders+1] = body
         end
     end
 
