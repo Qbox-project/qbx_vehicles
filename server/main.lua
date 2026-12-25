@@ -304,6 +304,10 @@ local function buildSaveVehicleQuery(vehicleId, options)
         if options.props.plate then
             options.props.plate = trimPlate(options.props.plate)
         end
+        -- Applied before the plate on spawn, so another type would make every spawn of the vehicle fail
+        if type(options.props.extras) ~= 'table' then
+            options.props.extras = nil
+        end
         crumbs[#crumbs+1] = 'mods = ?'
         placeholders[#placeholders+1] = json.encode(options.props)
 
