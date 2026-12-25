@@ -425,7 +425,13 @@ end)
 
 -- Plates used to be stored with the spaces the game puts in front of short ones
 MySQL.ready(function()
-    local vehicles = MySQL.query.await([[SELECT id FROM player_vehicles WHERE plate LIKE ' %']])
+    -- Some old tables have no unique key on the plate, so UPDATE IGNORE alone could give two vehicles the same one
+    local vehicles = MySQL.query.await([[
+        SELECT MIN(spaced.id) AS id FROM player_vehicles spaced
+        LEFT JOIN player_vehicles taken ON taken.plate = TRIM(spaced.plate)
+        WHERE spaced.plate LIKE ' %' AND taken.id IS NULL
+        GROUP BY TRIM(spaced.plate)
+    ]])
     for i = 1, #vehicles do
         -- One statement for all of them can deadlock with the vehicle update of qbx_garages at start
         MySQL.update.await('UPDATE IGNORE player_vehicles SET plate = TRIM(plate) WHERE id = ?', {vehicles[i].id})
