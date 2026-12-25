@@ -335,7 +335,8 @@ end
 ---@param options SaveVehicleOptions
 ---@return boolean success, ErrorResult? errorResult
 local function saveVehicle(vehicle, options)
-    local vehicleId = options.vehicleId or Entity(vehicle).state.vehicleid or getVehicleIdByPlate(GetVehicleNumberPlateText(vehicle))
+    -- Clients can write this state too
+    local vehicleId = options.vehicleId or math.tointeger(Entity(vehicle).state.vehicleid) or getVehicleIdByPlate(GetVehicleNumberPlateText(vehicle))
     if not vehicleId then
         return false, {
             code = 'not_owned',
