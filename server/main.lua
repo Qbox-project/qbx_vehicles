@@ -14,6 +14,9 @@ local State = {
 
 local triggerEventHooks = require '@qbx_core.modules.hooks'
 
+---Resolves to false if the column coords is missing and cannot be added
+local coordsColumnExists = promise.new()
+
 ---@param plate any
 ---@return any
 local function trimPlate(plate)
@@ -93,7 +96,9 @@ end
 ---@param filters? PlayerVehiclesInternalFilters
 ---@return PlayerVehicle[]
 local function getPlayerVehiclesInternal(filters)
-    local query = 'SELECT id, citizenid, vehicle, mods, garage, state, depotprice, coords FROM player_vehicles'
+    local columns = 'id, citizenid, vehicle, mods, garage, state, depotprice'
+    if Citizen.Await(coordsColumnExists) then columns = columns .. ', coords' end
+    local query = ('SELECT %s FROM player_vehicles'):format(columns)
     local whereClause, placeholders = buildWhereClause(filters)
     lib.print.debug(query .. whereClause)
     local results = MySQL.query.await(query .. whereClause, placeholders)
@@ -280,7 +285,7 @@ end
 
 ---@param vehicleId integer
 ---@param options SaveVehicleOptions
----@return string query, table placeholders
+---@return string? query, table? placeholders nil if there is nothing to save
 local function buildSaveVehicleQuery(vehicleId, options)
     local crumbs = {}
     local placeholders = {}
@@ -336,10 +341,12 @@ local function buildSaveVehicleQuery(vehicleId, options)
         end
     end
 
-    if options.coords then
+    if options.coords and Citizen.Await(coordsColumnExists) then
         crumbs[#crumbs+1] = 'coords = ?'
         placeholders[#placeholders+1] = json.encode(options.coords)
     end
+
+    if #crumbs == 0 then return end
 
     placeholders[#placeholders+1] = vehicleId
 
@@ -360,12 +367,41 @@ local function saveVehicle(vehicle, options)
     end
 
     local query, placeholders = buildSaveVehicleQuery(vehicleId, options)
+    if not query then
+        return false, {
+            code = 'nothing_to_save',
+            message = 'none of the options can be saved'
+        }
+    end
+
     MySQL.update.await(query, placeholders)
     TriggerEvent('qbx_vehicles:server:vehicleSaved', vehicleId)
     return true
 end
 
 exports('SaveVehicle', saveVehicle)
+
+---@return boolean
+local function hasCoordsColumn()
+    return MySQL.single.await("SHOW COLUMNS FROM `player_vehicles` LIKE 'coords'") ~= nil
+end
+
+---@return boolean success false if the column is missing and cannot be added
+local function addCoordsColumn()
+    if hasCoordsColumn() then return true end
+
+    local query = 'ALTER TABLE `player_vehicles` ADD COLUMN `coords` text DEFAULT NULL'
+    local _, err = pcall(MySQL.query.await, query)
+    if hasCoordsColumn() then return true end
+
+    lib.print.error(('Could not add the column coords to player_vehicles, so vehicle positions are not saved. Run this SQL on your database, then restart the server:\n%s;\n%s'):format(query, err))
+    return false
+end
+
+MySQL.ready(function()
+    local checked, exists = pcall(addCoordsColumn)
+    coordsColumnExists:resolve(not checked or exists)
+end)
 
 -- Plates used to be stored with the spaces the game puts in front of short ones
 MySQL.ready(function()

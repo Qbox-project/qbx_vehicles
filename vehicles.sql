@@ -20,3 +20,13 @@ CREATE TABLE IF NOT EXISTS `player_vehicles` (
   UNIQUE KEY `plate` (`plate`),
   FOREIGN KEY (`citizenid`) REFERENCES `players` (`citizenid`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- MySQL has no ADD COLUMN IF NOT EXISTS
+SET @addCoords = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'player_vehicles' AND COLUMN_NAME = 'coords'),
+  'DO 0',
+  'ALTER TABLE `player_vehicles` ADD COLUMN `coords` text DEFAULT NULL'
+);
+PREPARE addCoords FROM @addCoords;
+EXECUTE addCoords;
+DEALLOCATE PREPARE addCoords;
